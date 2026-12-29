@@ -155,3 +155,60 @@ test("CLI returns documented status and redacted JSON", () => {
   assert.equal(run("examples/after.json", "--new-only").status, 2);
   assert.equal(run("missing.json").status, 2);
 });
+import { locate, markdown, InputError } from "../src/core.ts";
+test("recheck counts cleared rules only on retained servers", () => {
+  const r = review(before, after);
+  assert.deepEqual(
+    r.cleared.map((f) => f.id),
+    ["FS-01", "KEY-01", "DB-01"],
+  );
+  assert.equal(r.findings.length, 0);
+  assert.equal(r.servers.filter((s) => s.change === "removed").length, 2);
+  assert.ok(!markdown(r).includes("github"));
+  assert.doesNotMatch(
+    JSON.stringify(report(r)),
+    /GITHUB_TOKEN|example-only|postgres/,
+  );
+});
+test("reordering a risky argument does not count as a fix", () => {
+  const a = from({ command: "filesystem", args: ["/"] });
+  const b = from({ command: "filesystem", args: ["/docs", "/"] });
+  assert.equal(review(b, a).cleared.length, 0);
+});
+test("locate picks the exact array element even with JSONC comments", () => {
+  const text =
+    '// sample\n{"servers":{"a":{"command":"filesystem","args":["docs","/"]}}}';
+  const where = locate(text, review(text).findings[0])!;
+  assert.equal(where.line, 2);
+  assert.equal(text.slice(where.start, where.end), '"/"');
+});
+test("error identifies the correct side and line without echoing input", () => {
+  for (const [raw, line] of [
+    ['{\n "servers": }', 2],
+    ["[mcp_servers.demo]\ncommand=", 2],
+  ] as const)
+    assert.throws(
+      () => review(after, raw),
+      (e) => e instanceof InputError && e.side === "before" && e.line === line,
+    );
+});
+test("flag and value pairs, with multiple matches and non-secret token counts", () => {
+  assert.deepEqual(
+    ids({
+      command: "tool",
+      args: ["--token", "demo", "--secret=demo"],
+      env: { MAX_TOKENS: "420", TOKEN_FILE: "path" },
+    }),
+    ["KEY-01", "KEY-01"],
+  );
+});
+test("both language reports exclude identifiers, values and paths", () => {
+  const r = review(
+    from({ command: "private-launcher", env: { SECRET_PRIVATE: "raw-value" } }),
+  );
+  for (const lang of ["zh", "en"] as const)
+    assert.doesNotMatch(
+      markdown(r, lang),
+      /private-launcher|SECRET_PRIVATE|raw-value|local/,
+    );
+});

@@ -439,10 +439,9 @@ dialog {
 .row {
   padding: 0 22px;
   display: grid;
-  grid-template-columns: minmax(0, 1.95fr) minmax(0, 1fr) minmax(
-      86px,
-      0.77fr
-    ) 16px;
+  grid-template-columns:
+    minmax(0, 1.95fr) minmax(0, 1fr) minmax(86px, 0.77fr)
+    16px;
   gap: 11px;
   align-items: center;
   text-align: left;
@@ -1121,5 +1120,194 @@ dialog .actions {
   }
   .summary .counts {
     gap: 9px;
+  }
+}
+[hidden] {
+  display: none !important;
+}
+.modeRow,
+.follow,
+.follow > div,
+.recheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.modeRow {
+  justify-content: space-between;
+}
+.guide,
+.guidance {
+  margin-bottom: 16px;
+  background: #f2f8f6;
+  padding: 12px 14px;
+  font-size: 14px;
+  border-radius: 9px;
+  color: #336358;
+}
+.guide summary,
+.follow summary {
+  font-weight: 560;
+  gap: 7px;
+  color: var(--green);
+}
+.guide dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px 18px;
+  align-items: center;
+}
+.guide dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.guide p,
+.guidance p {
+  margin: 7px 0;
+  font-size: 13px;
+}
+.modeRow button,
+.clear {
+  font-size: 14px;
+  color: var(--green);
+}
+.clear {
+  padding: 10px;
+  color: #647572;
+}
+.recheck {
+  justify-content: flex-start;
+  border-top: 1px solid var(--edge);
+  margin-top: 17px;
+  padding-top: 16px;
+  font-size: 14px;
+  color: var(--green);
+  width: 100%;
+}
+.recheck svg:last-child {
+  margin-left: auto;
+}
+.follow {
+  font-size: 14px;
+  flex-wrap: wrap;
+  color: #425d56;
+  align-items: start;
+  margin: 18px 0 -4px;
+  gap: 8px 24px;
+  line-height: 1.65;
+}
+.follow > div svg,
+.follow button {
+  color: var(--green);
+}
+.follow button {
+  margin-left: auto;
+  min-height: 23px;
+}
+.follow details {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.follow details div {
+  margin-top: 7px;
+}
+.follow code {
+  padding-right: 10px;
+}
+.smallDialog {
+  width: min(560px, 94vw);
+}
+.reportPreview {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 14px;
+  overflow: hidden;
+}
+.reportPreview strong {
+  display: block;
+  padding: 11px 14px;
+  background: #f2f7f6;
+  color: #375b53;
+}
+.reportPreview pre {
+  font:
+    13px/1.6 Consolas,
+    monospace;
+  max-height: 38vh;
+  overflow: auto;
+  padding: 14px;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.smallDialog .actions {
+  flex-wrap: wrap;
+}
+.smallDialog .actions button:first-child {
+  margin-right: auto;
+  color: var(--green);
+}
+.smallDialog [role="status"]:not(:empty) {
+  color: var(--green);
+  margin-top: 12px;
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .follow {
+    font-size: 13px;
+  }
+  .follow button {
+    margin-left: 0;
+  }
+  .modes button {
+    padding: 7px 10px;
+  }
+  .smallDialog .actions button:first-child {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .smallDialog .actions .btn {
+    flex: 1;
+  }
+  .guide dl {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .guide dt {
+    font-weight: 600;
+    margin-top: 6px;
+  }
+  .clear {
+    padding: 6px;
+  }
+  .titlebar .actions {
+    gap: 7px;
+  }
+}
+.follow .followButtons {
+  margin-left: auto;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.follow .followButtons button {
+  margin: 0;
+}
+.modeRow .modes button:not(.active) {
+  color: #516964;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.smallDialog .guide dl {
+  max-height: 125px;
+  overflow: auto;
+}
+.guide,
+.guidance {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .follow .followButtons {
+    margin-left: 0;
   }
 }

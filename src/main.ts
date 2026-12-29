@@ -35,10 +35,18 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
+  ArrowRightLeft,
+  Copy,
+  FileText,
+  CircleHelp,
+  Trash2,
   type IconNode,
 } from "lucide";
 import {
   review,
+  locate,
+  InputError,
+  markdown,
   report,
   at,
   limit,
@@ -120,7 +128,8 @@ let library = false,
   fresh = false,
   reveal = false,
   selected: Finding | Entry | undefined = data.findings[0];
-let mobileOpen = false;
+let mobileOpen = false,
+  edited = false;
 const count = (k: Change) => data.servers.filter((s) => s.change === k).length;
 function summary() {
   const total = data.findings.length;
@@ -157,8 +166,9 @@ function render() {
       ? catalog()
       : `<div class="titlebar"><div><div class="title"><h1>${title}</h1>${demo ? `<span class="demo">${t("示例配置", "Sample")}</span>` : ""}</div>
  <button data-act="edit" class="files">${i(FileJson, 16)}${data.compared ? `<span>${h(source.baseName)}</span>${i(ArrowRight, 15)}` : ""}<span>${h(source.name)}</span>${i(Pencil, 13)}</button></div>
- <div class="actions"><button class="btn" data-act="export">${i(Download)}${t("导出报告", "Export report")}</button><button class="btn primary" data-act="new">${i(Plus, 19)}${t("新建审查", "New review")}</button></div></div>
+ <div class="actions">${demo ? "" : `<button data-act="clear" class="clear" aria-label="${t("清除配置", "Clear configs")}" title="${t("清除配置", "Clear configs")}">${i(Trash2)}</button>`}<button class="btn" data-act="export">${i(Download)}${t("导出报告", "Export report")}</button><button class="btn primary" data-act="new">${i(Plus, 19)}${t("新建审查", "New review")}</button></div></div>
  ${summary()}
+ ${followUp()}
  <div class="workspace"><section class="panel list">
  <div class="toolbar"><div class="tabs">${[t("风险项", "Findings"), t("服务", "Servers")].map((a, n) => `<button data-tab="${n}" class="${Boolean(n) === servers ? "on" : ""}">${a}<small>${n ? data.servers.length : data.findings.length}</small></button>`).join("")}</div>
  <div class="tools"><label class="search">${i(Search, 16)}<input aria-label="${t("搜索", "Search")}" placeholder="${t("搜索服务或规则", "Search")}" type="search" value="${h(query)}"></label>
@@ -234,6 +244,7 @@ function diff(s: Entry, path: string[]) {
 function detail() {
   const pane = document.querySelector("aside")!;
   pane.classList.toggle("mobileOpen", mobileOpen && !!selected);
+  pane.scrollTop = 0;
   if (!selected) {
     pane.innerHTML = `<div class="empty">${i(ShieldCheck, 32)}${t("暂无可显示的详情", "Nothing selected")}</div>`;
     return;
@@ -261,7 +272,8 @@ function detail() {
            )
            .join("") || "—"
        }`
- }</div>`;
+ }
+ ${s.after ? `<button class="recheck" data-act="recheck">${i(Pencil, 15)}${t("编辑并复查", "Edit and recheck")}${i(ChevronRight, 16)}</button>` : ""}</div>`;
 }
 function catalog() {
   return `<div class="titlebar"><h1>${t("规则库", "Rule library")}</h1><button class="btn primary" data-act="new">${i(Plus)} ${t("新建审查", "New review")}</button></div><section class="panel catalog">${Object.entries(
@@ -274,7 +286,111 @@ function catalog() {
     .join("")}</section>`;
 }
 
-function openEditor(edit: boolean) {
+function guide() {
+  return `<details class="guide"><summary>${i(CircleHelp, 16)}${t("在哪里找到配置文件？", "Where is my config?")}${i(ChevronDown, 14)}</summary>
+ <dl>
+ <dt>Cursor</dt><dd><code>~/.cursor/mcp.json</code> ${t("或项目内的", "or project")} <code>.cursor/mcp.json</code></dd>
+ <dt>VS Code</dt><dd>${t("项目内的", "Project")} <code>.vscode/mcp.json</code></dd>
+ <dt>Codex</dt><dd><code>~/.codex/config.toml</code></dd>
+ <dt>Claude Desktop</dt><dd>Settings → Developer → Edit Config</dd>
+ </dl><p>${t("~ 表示用户主目录。只需粘贴含服务定义的部分，别把密钥发到聊天或 Issue。", "~ is your home directory. Paste only the server map. Keep secrets out of chats and issues.")}</p></details>`;
+}
+function followUp() {
+  if (demo) return "";
+  const changed = data.findings.filter((f) => f.fresh).length;
+  const text = data.compared
+    ? t(
+        "新增或变化 " +
+          changed +
+          " 项，原有 " +
+          (data.findings.length - changed) +
+          " 项",
+        changed +
+          " new or changed · " +
+          (data.findings.length - changed) +
+          " existing",
+      )
+    : t(
+        "已检查 " + data.servers.length + " 个服务",
+        data.servers.length + " servers reviewed",
+      );
+  return `<section class="follow"><div>${i(CircleCheck, 17)}${text}${!data.findings.length ? t(" · 未命中当前规则", " · No rule matches") : ""}</div>
+ ${
+   data.cleared.length
+     ? `<details><summary>${t("不再命中的规则", "Rules no longer matched")} (${data.cleared.length}) ${i(ChevronDown, 14)}</summary>
+ <p>${t("仅统计保留的服务。规则不再命中仍需人工确认。", "Retained servers only. Verify these changes manually.")}</p>
+ ${data.cleared.map((f) => `<div><code>${h(f.server.name)} · ${f.id}</code> ${rules[f.id][lang].title}</div>`).join("")}</details>`
+     : ""
+ }
+ <div class="followButtons">${edited ? `<button data-act="save">${i(Download, 15)}${t("保存配置副本", "Save config copy")}</button>` : ""}<button data-act="recheck">${i(RefreshCw, 15)}${t("用当前配置复查", "Recheck current")}</button></div></section>`;
+}
+function modal(title: string, body: string) {
+  dialog.className = "smallDialog";
+  dialog.innerHTML = `<div class="modalTitle"><h2>${title}</h2><button data-act="close" aria-label="${t("关闭", "Close")}">${i(X, 19)}</button></div>${body}`;
+  dialog.showModal();
+}
+function clearDialog() {
+  modal(
+    t("清除当前配置？", "Clear this review?"),
+    `<p>${t("清除本页的输入和审查结果，恢复示例。不会改动磁盘上的文件。", "Discard this page’s inputs and results and restore the sample. Files on disk are unchanged.")}</p><div class="actions"><button data-act="close">${t("取消", "Cancel")}</button><button class="btn primary" data-act="demo">${t("清除并返回示例", "Clear and restore sample")}</button></div>`,
+  );
+}
+function saveDialog() {
+  let ext = "toml";
+  if (/^[{/]/.test(source.after.trimStart())) {
+    try {
+      JSON.parse(source.after);
+      ext = "json";
+    } catch {
+      ext = "jsonc";
+    }
+  }
+  const name = "mcp-reviewed." + ext;
+  modal(
+    t("保存未脱敏的配置副本？", "Save an unredacted copy?"),
+    `<p>${t("这份副本包含当前配置的全部原文，可能含密钥。请仅保存到可信位置。分享时请使用「导出报告」。", "This copy contains all current values, potentially including secrets. Keep it private. Use Export report for sharing.")}</p><div class="actions"><button data-act="close">${t("取消", "Cancel")}</button><button class="btn primary" data-act="raw">${i(Download)} ${name}</button></div>`,
+  );
+  dialog.querySelector<HTMLButtonElement>("[data-act=raw]")!.onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([source.after], { type: "text/plain" }),
+    );
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    dialog.close();
+  };
+}
+function exportDialog() {
+  modal(
+    t("导出脱敏报告", "Export redacted report"),
+    `<p>${t("包含全部审查结果，不受筛选影响。文件名、服务名和配置原值不会写入报告。", "Includes the entire review regardless of filters. File names, server names and input values are excluded.")}</p>
+ <details class="guide"><summary>${t("查看编号对应的服务（仅本页显示）", "Show server key (on screen only)")} ${i(ChevronDown, 14)}</summary><dl>${data.servers.map((s, n) => `<dt>MCP-${String(n + 1).padStart(2, "0")}</dt><dd>${h(s.name)}</dd>`).join("")}</dl></details>
+ <div class="reportPreview"><strong>${t("报告预览", "Report preview")}</strong><pre>${h(markdown(data, lang))}</pre></div>
+ <div class="actions"><button data-act="copy">${i(Copy, 16)}${t("复制 Markdown", "Copy Markdown")}</button><button class="btn" data-act="md">${i(FileText, 16)} .md</button><button class="btn primary" data-act="json">${i(Download, 16)} JSON</button></div><div role="status"></div>`,
+  );
+  for (const key of ["json", "md"])
+    dialog.querySelector<HTMLButtonElement>("[data-act=" + key + "]")!.onclick =
+      () => {
+        download(key === "md");
+        dialog.close();
+      };
+  const status = dialog.querySelector("[role=status]")!;
+  dialog.querySelector<HTMLButtonElement>("[data-act=copy]")!.onclick =
+    async () => {
+      try {
+        await navigator.clipboard.writeText(markdown(data, lang));
+        status.textContent = t("已复制脱敏报告", "Redacted report copied");
+      } catch {
+        status.textContent = t(
+          "无法访问剪贴板，可下载 .md 文件。",
+          "Clipboard unavailable. Download the .md file instead.",
+        );
+      }
+    };
+}
+
+function openEditor(edit: boolean, recheck = false) {
   const blank = {
     before: "",
     after: "",
@@ -282,18 +398,48 @@ function openEditor(edit: boolean) {
     baseName: "base.json",
   };
   const draft = edit ? { ...source } : blank;
-  let compare = edit && data.compared;
+  if (recheck) {
+    draft.before = source.after;
+    draft.baseName = source.name;
+    draft.name = t("修订版", "Revision");
+  }
+  let compare = recheck || (edit && data.compared);
+  const focus = recheck && selected && "id" in selected ? selected : undefined;
+  const position = focus
+    ? locate(draft.after.replaceAll("\r\n", "\n"), focus)
+    : undefined;
+  dialog.className = "editor";
   const field = (key: "before" | "after") =>
     `<div class="field" data-side="${key}"><div><strong>${key === "before" ? t("原配置", "Baseline") : t("当前配置", "Current")}</strong><label class="upload">${i(Upload, 15)}${t("选择文件", "Choose file")}<input aria-label="${key}" type="file" accept=".json,.jsonc,.toml,.txt"></label></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${key}" placeholder='${t("粘贴配置或拖放文件", "Paste a config or drop a file")}&#10;&#10;{ "mcpServers": {} }'>${h(draft[key])}</textarea><small></small></div>`;
-  dialog.innerHTML = `<div class="modalTitle"><h2>${edit ? t("编辑配置", "Edit configs") : t("新建审查", "New review")}</h2><button data-act="close" aria-label="${t("关闭", "Close")}">${i(X, 20)}</button></div>
+  dialog.innerHTML = `<div class="modalTitle"><h2>${recheck ? t("编辑并复查", "Edit and recheck") : edit ? t("编辑配置", "Edit configs") : t("新建审查", "New review")}</h2><button data-act="close" aria-label="${t("关闭", "Close")}">${i(X, 20)}</button></div>
  <p>${t("支持 JSON、JSONC 和 Codex TOML，每份最多 1 MiB。文件仅在浏览器内处理。", "JSON, JSONC or Codex TOML, up to 1 MiB each. Files stay in this browser.")}</p>
- <div class="modes"><button data-mode="one">${t("单份检查", "Single config")}</button><button data-mode="two">${t("两版对比", "Compare")}</button></div>
+ ${recheck ? `<div class="guidance">${focus ? `<strong>${h(focus.server.name)} · ${focus.id} ${position ? t("第 " + position.line + " 行", "Line " + position.line) : ""}</strong><p>${rules[focus.id][lang].fix}</p>` : ""}${t("本次以当前配置为原版。仅编辑浏览器内的副本，原文件不会改动。", "Your current config becomes the baseline. Only the in-memory copy changes.")}</div>` : guide()}
+ <div class="modeRow" ${recheck ? "hidden" : ""}><div class="modes"><button data-mode="one">${t("单份检查", "Single config")}</button><button data-mode="two">${t("两版对比", "Compare")}</button></div><button data-act="swap">${i(ArrowRightLeft, 15)}${t("交换两版", "Swap sides")}</button></div>
  <div class="fields">${field("before")}${field("after")}</div>
- <div role="alert"></div><div class="actions"><button data-act="demo">${i(RefreshCw, 15)}${t("加载示例", "Load sample")}</button><button class="btn primary" data-act="submit">${i(ShieldCheck)}${t("开始审查", "Run review")}</button></div>`;
+ <div role="alert"></div><div class="actions">${edit ? `<button data-act="close">${t("取消", "Cancel")}</button>` : `<button data-act="demo">${i(RefreshCw, 15)}${t("加载示例", "Load sample")}</button>`}<button class="btn primary" data-act="submit">${i(ShieldCheck)}${t("开始审查", "Run review")}</button></div>`;
+  let loading = 0;
+  const submit = dialog.querySelector<HTMLButtonElement>("[data-act=submit]")!;
   const err = dialog.querySelector("[role=alert]")!;
+  const swap = dialog.querySelector<HTMLButtonElement>("[data-act=swap]")!;
+  const area = (side: string) =>
+    dialog.querySelector<HTMLTextAreaElement>(
+      "[data-side=" + side + "] textarea",
+    )!;
+  swap.onclick = () => {
+    [draft.after, draft.before] = [draft.before, draft.after];
+    [draft.name, draft.baseName] = [draft.baseName, draft.name];
+    for (const key of ["before", "after"] as const) {
+      area(key).value = draft[key];
+      dialog.querySelector("[data-side=" + key + "] small")!.textContent =
+        draft[key] ? draft[key === "before" ? "baseName" : "name"] : "";
+    }
+    err.textContent = "";
+  };
   function mode(b: boolean) {
+    swap.hidden = !b;
     compare = b;
-    dialog.querySelector<HTMLElement>("[data-side=before]")!.hidden = !b;
+    dialog.querySelector<HTMLElement>("[data-side=before]")!.hidden =
+      !b || recheck;
     dialog
       .querySelectorAll("button[data-mode]")
       .forEach((el, n) => el.classList.toggle("active", b === !!n));
@@ -312,26 +458,36 @@ function openEditor(edit: boolean) {
     const name = key === "before" ? "baseName" : "name";
     const filename = container.querySelector("small")!;
     filename.textContent = edit ? draft[name] : "";
-    async function load(file: File) {
+    let generation = 0;
+    async function load(upload: File) {
+      const version = ++generation;
+      loading++;
+      submit.disabled = swap.disabled = true;
       try {
-        if (file.size > limit) throw Error();
-        const value = await file.text();
+        if (upload.size > limit) throw Error();
+        const value = await upload.text();
+        if (version !== generation) return;
         draft[key] = value;
-        draft[name] = file.name;
+        draft[name] = upload.name;
         textarea.value = value;
-        filename.textContent = file.name;
+        filename.textContent = upload.name;
         err.textContent = "";
       } catch {
         err.textContent = t(
           "无法读取文件，请检查大小和格式。",
           "Cannot read file. Check size and format.",
         );
+      } finally {
+        loading--;
+        submit.disabled = swap.disabled = loading > 0;
+        file.value = "";
       }
     }
     file.onchange = () => {
       if (file.files?.[0]) load(file.files[0]);
     };
     textarea.oninput = () => {
+      generation++;
       draft[key] = textarea.value;
       err.textContent = "";
     };
@@ -345,6 +501,7 @@ function openEditor(edit: boolean) {
     () => {
       try {
         const next = review(draft.after, compare ? draft.before : undefined);
+        edited = recheck || edit;
         source = { ...draft, before: compare ? draft.before : "" };
         data = next;
         demo = false;
@@ -354,8 +511,32 @@ function openEditor(edit: boolean) {
         window.scrollTo(0, 0);
       } catch (e) {
         const msg = (e as Error).message;
+        const problem = e as InputError;
+        const side = problem.side === "before" ? "before" : "after";
+        const line = problem.line;
+        const title =
+          side === "before"
+            ? t("原配置", "Baseline")
+            : t("当前配置", "Current");
+        const input = area(side);
+        input.focus();
+        if (line) {
+          const lines = input.value.split("\n");
+          const start =
+            lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
+          input.setSelectionRange(
+            start,
+            start + (lines[line - 1]?.length ?? 0),
+          );
+          input.scrollTop =
+            Math.max(0, line - 4) *
+            parseFloat(getComputedStyle(input).lineHeight);
+        }
         err.textContent =
-          msg === "size"
+          title +
+          (line ? t(" · 第 " + line + " 行", " · Line " + line) : "") +
+          " — " +
+          (msg === "size"
             ? t("文件或风险项过多。", "File or result limit exceeded.")
             : msg === "shape"
               ? t(
@@ -370,22 +551,38 @@ function openEditor(edit: boolean) {
                 : t(
                     "请检查配置语法、重复字段或空白输入。",
                     "Check syntax, duplicate keys and empty inputs.",
-                  );
+                  ));
       }
     };
   dialog.showModal();
+  if (recheck) {
+    const editor = area("after");
+    editor.focus();
+    if (position) {
+      editor.setSelectionRange(position.start, position.end);
+      editor.scrollTop =
+        Math.max(0, position.line - 4) *
+        parseFloat(getComputedStyle(editor).lineHeight);
+    }
+  }
 }
 dialog.onclose = () => {
-  dialog.innerHTML = "";
+  if (!dialog.open) {
+    dialog.innerHTML = "";
+    dialog.className = "";
+  }
 };
-function download() {
+function download(md = false) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(report(data, lang), null, 2)], {
-      type: "application/json",
-    }),
+    new Blob(
+      [md ? markdown(data, lang) : JSON.stringify(report(data, lang), null, 2)],
+      {
+        type: md ? "text/markdown" : "application/json",
+      },
+    ),
   );
-  a.download = "mcp-delta-report.json";
+  a.download = md ? "mcp-delta-report.md" : "mcp-delta-report.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 }
@@ -411,6 +608,8 @@ document.addEventListener("click", (e) => {
     render();
   }
   if (d.act === "rules") {
+    reveal = false;
+    mobileOpen = false;
     library = true;
     render();
   }
@@ -421,6 +620,8 @@ document.addEventListener("click", (e) => {
   if (d.act === "new" || d.act === "edit") openEditor(d.act === "edit");
   if (d.act === "close") dialog.close();
   if (d.act === "demo") {
+    reveal = false;
+    edited = false;
     source = { ...sample };
     demo = true;
     data = review(current, old);
@@ -428,7 +629,10 @@ document.addEventListener("click", (e) => {
     dialog.close();
     switchMode(false);
   }
-  if (d.act === "export") download();
+  if (d.act === "save") saveDialog();
+  if (d.act === "recheck") openEditor(true, true);
+  if (d.act === "clear") clearDialog();
+  if (d.act === "export") exportDialog();
   if (d.act === "reset") switchMode(servers);
   if (d.act === "show") {
     reveal = !reveal;
@@ -436,6 +640,7 @@ document.addEventListener("click", (e) => {
   }
   if (d.act === "back") {
     mobileOpen = false;
+    reveal = false;
     detail();
     document.querySelector<HTMLButtonElement>(".selected")?.focus();
   }
@@ -478,8 +683,10 @@ root.addEventListener("change", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !dialog.open && mobileOpen) {
     mobileOpen = false;
+    reveal = false;
     detail();
     document.querySelector<HTMLButtonElement>(".selected")?.focus();
   }
 });
 render();
+
