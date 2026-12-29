@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "filesystem": { "command": "npx", "args": ["@modelcontextprotocol/server-filesystem@1.0.0", "/"] },
+    "github": { "command": "github-mcp-server", "env": { "GITHUB_TOKEN": "example-only-not-a-real-key" } },
+    "postgres": { "command": "postgres-mcp", "args": ["--allow-write"] },
+    "memory": { "command": "memory-mcp" },
+    "fetch": { "url": "http://proxy.example.org/mcp" },
+    "notion": { "command": "npx", "args": ["-y", "@notionhq/notion-mcp-server@latest"], "autoApprove": ["search"] }
+  }
+}

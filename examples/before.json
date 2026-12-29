@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "filesystem": { "command": "npx", "args": ["@modelcontextprotocol/server-filesystem@1.0.0", "/workspace/docs"] },
+    "github": { "command": "github-mcp-server", "env": { "GITHUB_TOKEN": "${env:GITHUB_TOKEN}" } },
+    "postgres": { "command": "postgres-mcp", "args": ["--read-only"] },
+    "memory": { "command": "memory-mcp" },
+    "calendar": { "url": "https://calendar.example.org/mcp" }
+  }
+}
