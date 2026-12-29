@@ -390,20 +390,22 @@ function exportDialog() {
     };
 }
 
-function openEditor(edit: boolean, recheck = false) {
+function openEditor(edit: boolean, recheck = false, imported?: typeof source) {
   const blank = {
     before: "",
     after: "",
     name: "current.json",
     baseName: "base.json",
   };
-  const draft = edit ? { ...source } : blank;
+  const draft = imported ?? (edit ? { ...source } : blank);
   if (recheck) {
     draft.before = source.after;
     draft.baseName = source.name;
     draft.name = t("修订版", "Revision");
   }
-  let compare = recheck || (edit && data.compared);
+  let compare = imported
+    ? !!imported.baseName
+    : recheck || (edit && data.compared);
   const focus = recheck && selected && "id" in selected ? selected : undefined;
   const position = focus
     ? locate(draft.after.replaceAll("\r\n", "\n"), focus)
@@ -457,7 +459,7 @@ function openEditor(edit: boolean, recheck = false) {
       textarea = container.querySelector("textarea")!;
     const name = key === "before" ? "baseName" : "name";
     const filename = container.querySelector("small")!;
-    filename.textContent = edit ? draft[name] : "";
+    filename.textContent = edit || imported ? draft[name] : "";
     let generation = 0;
     async function load(upload: File) {
       const version = ++generation;
@@ -690,3 +692,56 @@ document.addEventListener("keydown", (e) => {
 });
 render();
 
+// The Windows host uses a reserved, local origin. Route files through the editor
+// so the same validation and error handling applies to every import.
+if (location.origin === "https://mcp-delta.invalid") {
+  type LocalInput = { name: string; text: string };
+  const host = (
+    window as Window & {
+      chrome?: {
+        webview?: {
+          addEventListener: (
+            key: "message",
+            fn: (event: MessageEvent<LocalInput[] | "self-test">) => void,
+          ) => void;
+          postMessage: (ok: boolean) => void;
+        };
+      };
+    }
+  ).chrome?.webview;
+  host?.addEventListener("message", (event) => {
+    const list =
+      event.data === "self-test"
+        ? ["/private-example", "/"].map((path) => ({
+            name: "fixture.json",
+            text: JSON.stringify({
+              servers: { example: { command: "filesystem", args: [path] } },
+            }),
+          }))
+        : event.data;
+    if (!Array.isArray(list) || list.length < 1 || list.length > 2) return;
+    const initial = list.length === 2 ? list[0] : undefined;
+    const latest = list[list.length - 1];
+    const sampleReady = data.findings.length === 6;
+    openEditor(false, false, {
+      name: latest.name,
+      after: latest.text,
+      baseName: initial?.name ?? "",
+      before: initial?.text ?? "",
+    });
+    dialog.querySelector<HTMLButtonElement>("[data-act=submit]")!.click();
+    if (event.data === "self-test") {
+      const result = markdown(data, lang);
+      host.postMessage(
+        sampleReady &&
+          !dialog.open &&
+          data.compared &&
+          data.findings.length === 1 &&
+          data.findings[0].id === "FS-01" &&
+          result.includes("FS-01") &&
+          !result.includes("private-example") &&
+          !!document.querySelector(".selected"),
+      );
+    }
+  });
+}

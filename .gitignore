@@ -4,3 +4,6 @@ dist/
 *.local
 .env*
 coverage/
+artifacts/
+desktop/bin/
+desktop/obj/

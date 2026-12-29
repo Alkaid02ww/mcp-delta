@@ -6,6 +6,24 @@
 
 [![文件访问范围从项目目录变为根目录的配置审查示例](docs/review-zh.png)](https://alkaid02ww.github.io/mcp-delta/)
 
+## Windows 桌面版
+
+[下载 Windows x64 单文件 EXE](https://github.com/Alkaid02ww/mcp-delta/releases/latest/download/MCP-Delta-win-x64.exe) · [校验值](https://github.com/Alkaid02ww/mcp-delta/releases/latest/download/SHA256SUMS.txt)
+
+支持 Windows 10/11 x64。已打包 .NET，需要系统具备 [Microsoft Edge WebView2 运行时](https://learn.microsoft.com/zh-cn/microsoft-edge/webview2/concepts/distribution)。当前版本未做代码签名，请核对发布包并遵守设备的软件策略。
+
+双击启动，或把配置文件拖放到 EXE 图标。也可运行 `MCP-Delta-win-x64.exe before.json after.json`，第一份为原配置，第二份为当前配置。应用在独立窗口内运行，不启动本地 HTTP 服务或后台监控。WebView2 使用隐私会话，会在 LocalAppData 中创建运行时目录。
+
+## Agent Skill 版
+
+[下载 Skill 压缩包](https://github.com/Alkaid02ww/mcp-delta/releases/latest/download/mcp-delta-skill.zip) · [查看 Skill 源码](skills/mcp-delta)
+
+需要支持 SKILL.md 且能运行本地命令的智能体，以及 Node.js 22 或更高版本。无需安装 npm 依赖。解压后把整个 `mcp-delta` 文件夹放入客户端的技能目录。例如使用 Codex 项目级配置时，文件位置应为 `.agents/skills/mcp-delta/SKILL.md`。开启新会话后可以这样说。
+
+> 用 $mcp-delta 对比 examples/before.json 和 examples/after.json，列出新增权限、涉及行号和修复建议，不要输出密钥原文。
+
+脚本本地读取配置，向智能体提供脱敏结果。智能体服务商可能处理这些结果。完全脱离聊天环境时可用离线 HTML 或桌面版。命令行加 `--zh` 可输出中文说明，加 `--lines` 可显示 JSON 或 JSONC 行号。
+
 ## 先试一个例子
 
 打开首页，选择「文件系统访问范围过大」。示例中的文件服务原来只指定了 `/workspace/docs`，新配置却指向根目录 `/`。右侧展示变化的参数和收窄权限的建议。点击「服务」能查看全部服务，包括没有触发规则的变更。

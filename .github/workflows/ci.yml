@@ -20,3 +20,12 @@ jobs:
         with:
           name: mcp-delta-offline
           path: dist/mcp-delta.html
+      - name: Build and package portable agent skill
+        run: |
+          pnpm build:skill
+          node --test tests/skill.test.ts
+          cd skills && zip -r ../mcp-delta-skill.zip mcp-delta
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcp-delta-skill
+          path: mcp-delta-skill.zip

@@ -1,0 +1,4 @@
+interface:
+  display_name: "MCP Delta"
+  short_description: "Review MCP configs and compare permission changes"
+  default_prompt: "Use $mcp-delta to review my MCP configuration and summarize risks without exposing secrets."

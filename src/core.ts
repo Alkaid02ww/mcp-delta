@@ -36,26 +36,45 @@ export class InputError extends Error {
   }
 }
 export function locate(text: string, f: Finding) {
+  return sourceLocator(text)?.(f);
+}
+// Parse once when a CLI report needs line numbers for many findings.
+export function sourceLocator(text: string) {
   if (!/^[{/]/.test(text.trimStart())) return;
   const tree = parseTree(text.replace(/^\uFEFF/, " "), [], {
     allowTrailingComma: true,
   });
   if (!tree) return;
-  for (const key of ["servers", "mcpServers", "mcp_servers"]) {
-    const path = f.path.map((k, i) =>
-      i === 1 && f.path[0] === "args" ? Number(k) : k,
-    );
-    const base = [key, f.server.name];
-    const node =
-      findNodeAtLocation(tree, [...base, ...path]) ??
-      findNodeAtLocation(tree, base);
-    if (node)
-      return {
-        start: node.offset,
-        end: node.offset + node.length,
-        line: text.slice(0, node.offset).split("\n").length,
-      };
+  const starts = [0];
+  for (let i = 0; i < text.length; i++)
+    if (text[i] === "\n") starts.push(i + 1);
+  function lineAt(pos: number) {
+    let lo = 0,
+      hi = starts.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (starts[mid] <= pos) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
   }
+  return (f: Finding) => {
+    for (const key of ["servers", "mcpServers", "mcp_servers"]) {
+      const path = f.path.map((k, i) =>
+        i === 1 && f.path[0] === "args" ? Number(k) : k,
+      );
+      const base = [key, f.server.name];
+      const node =
+        findNodeAtLocation(tree, [...base, ...path]) ??
+        findNodeAtLocation(tree, base);
+      if (node)
+        return {
+          start: node.offset,
+          end: node.offset + node.length,
+          line: lineAt(node.offset),
+        };
+    }
+  };
 }
 function parse(text: string): Map<string, Obj> {
   if (new TextEncoder().encode(text).length > limit) throw Error("size");

@@ -6,6 +6,22 @@
 
 [![MCP Delta showing a filesystem scope change from a documentation directory to the root](docs/review.png)](https://alkaid02ww.github.io/mcp-delta/)
 
+## Windows app and agent skill
+
+| Edition | Get it | What you need |
+| --- | --- | --- |
+| Windows x64 | [MCP-Delta-win-x64.exe](https://github.com/Alkaid02ww/mcp-delta/releases/latest/download/MCP-Delta-win-x64.exe) | Windows 10/11 and [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution). .NET is bundled. |
+| Agent skill | [mcp-delta-skill.zip](https://github.com/Alkaid02ww/mcp-delta/releases/latest/download/mcp-delta-skill.zip) · [Source](skills/mcp-delta) | A SKILL.md client with terminal access and Node.js 22+. No install step for npm dependencies. |
+| Offline browser | [mcp-delta.html](https://github.com/Alkaid02ww/mcp-delta/releases/latest/download/mcp-delta.html) | A modern browser |
+
+**Windows** — Double-click the portable app, drop a config on its icon or run `MCP-Delta-win-x64.exe before.json after.json` to compare in that order. The app embeds the review without a local HTTP server. A private WebView2 session uses a runtime folder under LocalAppData. No background monitor is installed. This build is unsigned. Verify the [release checksums](https://github.com/Alkaid02ww/mcp-delta/releases/latest/download/SHA256SUMS.txt) and follow your organization's software policy.
+
+**Skill** — Extract the archive and place the entire `mcp-delta` folder under your client's skills directory, for example `.agents/skills/mcp-delta/SKILL.md` in a Codex project. Start a new session. Try the following prompt.
+
+> Use $mcp-delta to compare examples/before.json with examples/after.json. Summarize permission changes and suggest fixes without printing secret values.
+
+The included helper reads local files. The assistant receives the redacted output, which may be processed by the agent provider. Use the offline HTML edition to work entirely outside a chat. Use `--lines` for JSON/JSONC line numbers or `--zh` for Chinese explanations. If a client cannot run scripts, use the standalone CLI or browser edition.
+
 ### Try the sample
 
 1. Open the review. The sample changes a filesystem server's allowed directory from `/workspace/docs` to `/`. Select the first finding to see the exact argument.
@@ -62,6 +78,8 @@ pnpm test
 pnpm build
 pnpm preview
 ```
+
+Regenerate the portable helper with `pnpm build:skill` after changing the CLI, rules or parsers. On Windows with the .NET 10 SDK, `pnpm build:windows` publishes to `artifacts/windows/`. Run the executable with `--self-test` to exercise the embedded UI and a synthetic comparison. Exit 0 indicates success.
 
 The build writes a static site to `dist/` and a standalone `dist/mcp-delta.html`. The shared analyzer lives in [core.ts](src/core.ts), with bilingual explanations in [rules.ts](src/rules.ts). Contributions are welcome. Include a small synthetic example and a regression test for a rule change. Never attach real credentials or private configurations to an issue.
 
